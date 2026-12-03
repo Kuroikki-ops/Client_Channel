@@ -113,6 +113,7 @@ class Server {
 	void		handleMode(Client& client, const parsedCmd& cmd);
 
 //	ERR
+	void		ErrNick(Client& client, int code, const std::string& new_nick);
 	void		ErrClient(Client& client, int code, const std::string& msg);
 	void		ErrCmd(Client& client, int code, std::string cmd, const std::string& msg);
 	void		ErrChannel(Client& client, std::string chan, int code, const std::string& msg);

@@ -6,7 +6,7 @@
 /*   By: diespino <diespino@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/03 18:51:17 by diespino          #+#    #+#             */
-/*   Updated: 2026/11/09 19:42:30 by diespino         ###   ########.fr       */
+/*   Updated: 2026/12/03 19:35:42 by diespino         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -115,14 +115,16 @@ void Server::handleNick(Client& client, parsedCmd& cmd)
 
 	if (!isValidNick(newNick))
 	{
-		ErrClient(client, 432, " " + newNick + ERR_ERRONEUSNICKNAME);
+//		ErrClient(client, 432, " " + newNick + ERR_ERRONEUSNICKNAME);
+		ErrNick(client, 432, newNick);
 		return ;
 	}
 
 	Client* existing = getClientByNick(newNick);
 	if (existing != NULL && existing->getFd() != client.getFd())
 	{
-		ErrClient(client, 433, " " + newNick + ERR_NICKNAMEINUSE);
+//		ErrClient(client, 433, " " + newNick + ERR_NICKNAMEINUSE);
+		ErrNick(client, 433, newNick);
 		return ;
 	}
 
@@ -763,6 +765,16 @@ void	Server::handleMode(Client& client, const parsedCmd& cmd) {
 			ErrMode(client, chan->getName(), cmd.params[1][i]);//472
 			return ;
 		}
+		std::ostringstream	msg;
+
+		msg << clientPrefix(client) << " MODE " << chan->getName() << " ";
+		for (std::size_t i = 1; i < cmd.params.size(); i++)
+		{
+			if (i > 1/* && cmd.params[i].size() >= 2*/)
+				msg << " ";
+			msg << cmd.params[i];
+		}
+		broadcast( *chan, msg.str(), -1 );
 		return ;
 	}
 	ErrChannel(client, chan->getName(), 482, ERR_CHANOPRIVSNEEDED);
