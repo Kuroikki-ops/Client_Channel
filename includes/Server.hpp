@@ -23,16 +23,35 @@
 #include "Channel.hpp"
 
 // ERR_CLIENT
-#define ERR_NOTREGISTERED " :You have not registered"//		451
+#define ERR_NONICKNAMEGIVEN	"No nickname given"//				431
+#define ERR_ERRONEUSNICKNAME	"Erroneous nickname"//				432
+#define ERR_NICKNAMEINUSE	"Nickname is already in use"//			433
+#define ERR_NOTREGISTERED	"You have not registered"//			451
+#define ERR_PASSWDMISMATCH	"Password incorrect"//				464
 
 // ERR_CMD
-#define ERR_NEEDMOREPARAMS " :Not enough parameters"//		461
+#define ERR_UNKNOWNCOMMAND	"Unknown command"//				421
+#define ERR_ALREADYREGISTRED	"Unauthorized command (already registered)"//	462
+#define ERR_NEEDMOREPARAMS	"Not enough parameters"//			461
+
+// ERR_PRIVMSG
+#define ERR_NORECIPIENT		"No recipient given (PRIVMSG)"//		411
+#define ERR_NOTEXTTOSEND	"No text to send"//				412
+#define ERR_CANNOTSENDTOCHAN	"Cannot send to channel"//			404
 
 // ERR_CHANNEL
-#define ERR_NOSUCHCHANNEL " :No such channel"// 		403
-#define ERR_CHANNELISFULL " :Cannot join channel (+l)"//	471
-#define ERR_INVITEONLYCHAN " :Cannot join channel (+i)"//	473
-#define ERR_BADCHANNELKEY " :Cannot join channel (+k)"//	475
+#define RPL_NOTOPIC		"No topic is set"//				331
+#define RPL_ENDOFNAMES		"End of NAMES list"//				366
+#define ERR_NOSUCHNICK		"No such nick/channel"//			401
+#define ERR_NOSUCHCHANNEL 	"No such channel"// 				403
+#define ERR_USERNOTINCHANNEL	"They aren't on that channel"//			441
+#define ERR_NOTONCHANNEL  	"You're not on that channel"//			442
+#define ERR_USERONCHANNEL	"is already on channel"//			443
+#define ERR_CHANNELISFULL 	"Cannot join channel (+l)"//			471
+#define ERR_UNKNOWNMODE		"is unknown mode char to me for "//		472
+#define ERR_INVITEONLYCHAN	"Cannot join channel (+i)"//			473
+#define ERR_BADCHANNELKEY	"Cannot join channel (+k)"//			475
+#define ERR_CHANOPRIVSNEEDED	"You're not channel operator"//			482
 
 extern volatile sig_atomic_t g_run;
 
@@ -58,7 +77,7 @@ class Server {
         void    acceptClient(void);
         bool    readFromClient(size_t i);
         void    removeClient(size_t i);
-        void    handleCommand(Client& client, const std::string& line);
+	void	deleteChannel(const std::string& name);
         bool    writeToClient(size_t i);
         void    setPollOut(int fd, bool on);
         bool    checkDisconnect(size_t i);
@@ -71,12 +90,35 @@ class Server {
         std::string toLower( const std::string& s );
 
 //	CMDs
-		parsedCmd	parseCommand(const std::string &line);
-		void		handleJoin(Client& client, parsedCmd& cmd);
+	std::string	clientPrefix(Client& client);
+	void		welcomeMsg(Client& client, Channel* chan);
+	void		handleCommand(Client& client, const std::string& line);
+	parsedCmd	parseCommand(const std::string &line);
+
+//	CLIENT
+        void		handlePass(Client& client, parsedCmd& cmd);
+        void		handleNick(Client& client, parsedCmd& cmd);
+	void		handleUser(Client& client, parsedCmd& cmd);
+	void		handlePrivmsg(Client& client, const parsedCmd& cmd);
+	void		handleQuit(Client& client, const parsedCmd& cmd);	
+	void		checkRegistration(Client& client);
+	bool		isValidNick(const std::string& nick);
+
+//	CHANNEL
+	void		handleJoin(Client& client, const parsedCmd& cmd);
+	void		handlePart(Client& client, const parsedCmd& cmd);
+	void		handleTopic(Client& client, const parsedCmd& cmd);
+	void		handleInvite(Client& client, const parsedCmd& cmd);
+	void		handleKick(Client& client, const parsedCmd& cmd);
+	void		handleMode(Client& client, const parsedCmd& cmd);
+
 //	ERR
-		void		ErrClient(Client& client, int code, const std::string& msg);
-		void		ErrCmd(Client& client, int code, std::string cmd, const std::string& msg);
-		void		ErrChannel(Client& client, std::string chan, int code, const std::string& msg);
+	void		ErrClient(Client& client, int code, const std::string& msg);
+	void		ErrCmd(Client& client, int code, std::string cmd, const std::string& msg);
+	void		ErrChannel(Client& client, std::string chan, int code, const std::string& msg);
+	void		ErrMode(Client& client, std::string chan, char c);
+	void		ErrClientChannel(Client& client, const std::string& chan, const std::string& arg, int code);
+
     public:
         Server(int port, const std::string& pwd);
         ~Server(void);

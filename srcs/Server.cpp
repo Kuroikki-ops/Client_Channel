@@ -231,58 +231,17 @@ void    Server::removeClient(size_t i)
     _pfds.erase(_pfds.begin() + i);
 }
 
-parsedCmd	Server::parseCommand(const std::string &line) {
+void	Server::deleteChannel(const std::string& name) {
 
-	std::istringstream	input(line);
-	std::string		token;
-	parsedCmd		command;
+	std::map<std::string, Channel*>::iterator it = _channels.find(toLower(name));
 
-	input >> command.cmd;
-
-	while (input >> token)
-	{
-		if (token[0] == ':')
-		{
-			std::string	trailing = token.substr(1);
-			std::string	tmp;
-
-			std::getline(input, tmp);
-			if (!tmp.empty() && tmp[0] == ' ')
-				tmp.erase(0, 1);
-			command.params.push_back(trailing + tmp);
-			break ;
-		}
-		command.params.push_back(token);
-	}
-	return (command);
-}
-
-void    Server::handleCommand(Client& client, const std::string& line)
-{
-	parsedCmd	cmd = parseCommand(line);
-
-//	Mientras no haya USER, NICK Y PASS comentar lineas 256 <--> 270 para probar CMDs
-//	Tambien hacer con comandos como JOIN que comprueban si client.isRegistered()
-//
-	if (cmd.cmd != "PASS" && cmd.cmd != "NICK" && cmd.cmd != "USER"
-			&& cmd.cmd != "QUIT" && !client.isRegistered())
-	{
-		ErrClient(client, 451, ERR_NOTREGISTERED);
+	if (it == _channels.end())
 		return ;
-	}
-	if (cmd.cmd == "JOIN")
+	if (it->second->isEmpty())
 	{
-		handleJoin(client, cmd);
-		return ;
+		delete (it->second);
+		_channels.erase(it);
 	}
-	
-	if ( cmd.cmd == "QUIT" )
-	{
-		reply( client, "ERROR :Closing link" );
-		client.markForDisconnect();
-		return ;
-	}
-	reply( client, "echo: " + line );
 }
 
 void    Server::setPollOut(int fd, bool on)
