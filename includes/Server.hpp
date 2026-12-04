@@ -78,6 +78,7 @@ class Server {
         bool    readFromClient(size_t i);
         void    removeClient(size_t i);
 	void	deleteChannel(const std::string& name);
+	void	leaveAllChans(Client& client);
         bool    writeToClient(size_t i);
         void    setPollOut(int fd, bool on);
         bool    checkDisconnect(size_t i);

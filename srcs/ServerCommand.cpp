@@ -6,7 +6,7 @@
 /*   By: diespino <diespino@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/03 18:51:17 by diespino          #+#    #+#             */
-/*   Updated: 2026/12/03 19:35:42 by diespino         ###   ########.fr       */
+/*   Updated: 2026/12/04 20:13:52 by diespino         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -296,53 +296,86 @@ void	Server::handleJoin(Client& client, const parsedCmd& cmd) {
 		ErrCmd(client, 461, cmd.cmd, ERR_NEEDMOREPARAMS);
 		return ;
 	}
-	if (cmd.params[0].size() < 2 || cmd.params[0][0] != '#')
+	if (cmd.params[0].size() == 1 && cmd.params[0] == "0")
 	{
-		ErrChannel(client, cmd.params[0], 403, ERR_NOSUCHCHANNEL);
+		leaveAllChans(client);
 		return ;
 	}
 
-	Channel* chan = getChannel(cmd.params[0]);
+	std::vector<std::string>	chan_name;
+	std::vector<std::string>	key;
+	std::size_t			start = 0;
 
-	if (chan != NULL && chan->isMember(client.getFd()))
-		return ;
-	if ( chan == NULL )
+	for (std::size_t i = 0; i < cmd.params[0].size(); i++)
 	{
-		chan = createChannel(cmd.params[0]);
-		if (chan == NULL)
+		if (cmd.params[0][i] == ',')
 		{
-//			MSG_ERROR();
-			return ;
+			chan_name.push_back(cmd.params[0].substr(start, i - start));
+			start = i + 1;
 		}
-		std::ostringstream	msg;
-		
-		chan->addMember(client.getFd());
-		chan->addOperator(client.getFd());
-		welcomeMsg(client, chan);
-		return ;
 	}
-	if (chan->hasKey() && (cmd.params.size() < 2 || cmd.params[1] != chan->getKey()))
+	chan_name.push_back(cmd.params[0].substr(start));
+
+	if (cmd.params.size() > 1)
 	{
+		start = 0;
+		for (std::size_t i = 0; i < cmd.params[1].size(); i++)
+		{
+			if (cmd.params[1][i] == ',')
+			{
+				key.push_back(cmd.params[1].substr(start, i - start));
+				start = i + 1;
+			}
+		}
+		key.push_back(cmd.params[1].substr(start));
+	}
+
+	for (std::size_t i = 0; i < chan_name.size(); i++)
+	{
+		if (chan_name[i].empty() || chan_name[i].size() < 2 || chan_name[i][0] != '#')
+		{
+			ErrChannel(client, chan_name[i], 403, ERR_NOSUCHCHANNEL);
+			continue ;
+		}
+
+		Channel* chan = getChannel(chan_name[i]);
+
+		if (chan != NULL && chan->isMember(client.getFd()))
+			continue ;
+		if ( chan == NULL )
+		{
+			chan = createChannel(chan_name[i]);
+			if (chan == NULL)
+				continue ;
+	
+			chan->addMember(client.getFd());
+			chan->addOperator(client.getFd());
+			welcomeMsg(client, chan);
+			continue ;
+		}
+		if (chan->hasKey() && (i >= key.size() || key[i] != chan->getKey()))
+		{
 			ErrChannel(client, chan->getName(), 475, ERR_BADCHANNELKEY);
-			return ;
-	}
-	if (chan->isInviteOnly() && !chan->isInvited(client.getFd()))
-	{
+			continue ;
+		}
+		if (chan->isInviteOnly() && !chan->isInvited(client.getFd()))
+		{
 			ErrChannel(client, chan->getName(), 473, ERR_INVITEONLYCHAN);
-			return ;
+			continue ;
+		}
+		if (chan->getLimit() != 0 && chan->memberCount() >= chan->getLimit())
+		{
+			ErrChannel(client, chan->getName(), 471, ERR_CHANNELISFULL);
+			continue ;
+		}
+		if (!chan->isMember(client.getFd()))
+		{
+			chan->addMember(client.getFd());
+			welcomeMsg(client, chan);
+		}
+		if (chan->isInvited(client.getFd()))
+			chan->removeInvite(client.getFd());
 	}
-	if (chan->getLimit() != 0 && chan->memberCount() >= chan->getLimit())
-	{
-		ErrChannel(client, chan->getName(), 471, ERR_CHANNELISFULL);
-		return ;
-	}
-	if (!chan->isMember(client.getFd()))
-	{
-		chan->addMember(client.getFd());
-		welcomeMsg(client, chan);
-	}
-	if (chan->isInvited(client.getFd()))
-		chan->removeInvite(client.getFd());
 	return ;
 }
 
@@ -358,35 +391,52 @@ void	Server::handlePart(Client& client, const parsedCmd& cmd) {
 		ErrCmd(client, 461, cmd.cmd, ERR_NEEDMOREPARAMS);
 		return ;
 	}
-	if (cmd.params[0].size() < 2 || cmd.params[0][0] != '#')
-	{
-		ErrChannel(client, cmd.params[0], 403, ERR_NOSUCHCHANNEL);
-		return ;
-	}
 
-	Channel* chan = getChannel(cmd.params[0]);
-	
-	if (chan == NULL)
-	{
-		ErrChannel(client, cmd.params[0], 403, ERR_NOSUCHCHANNEL);
-		return ;
-	}
-	if (!chan->isMember(client.getFd()))
-	{
-		ErrChannel(client, cmd.params[0], 442, ERR_NOTONCHANNEL);
-		return ;
-	}
+	std::vector<std::string>	chan_name;
+	std::size_t			start = 0;
 
-	std::ostringstream	msg;
+	for (std::size_t i = 0; i < cmd.params[0].size(); i++)
+	{
+		if (cmd.params[0][i] == ',')
+		{
+			chan_name.push_back(cmd.params[0].substr(start, i - start));
+			start = i + 1;
+		}
+	}
+	chan_name.push_back(cmd.params[0].substr(start));
 	
-	msg << clientPrefix(client) << " PART " << chan->getName();
-	
-	if (cmd.params.size() == 2 && !cmd.params[1].empty())
-		msg << " :" << cmd.params[1];
-	broadcast( *chan, msg.str(), -1 );
+	for (std::size_t i = 0; i < chan_name.size(); i++)
+	{
+		if (chan_name[i].empty() || chan_name[i].size() < 2 || chan_name[i][0] != '#')
+		{
+			ErrChannel(client, chan_name[i], 403, ERR_NOSUCHCHANNEL);
+			continue ;
+		}
 
-	chan->removeMember(client.getFd());
-	deleteChannel(chan->getName());
+		Channel* chan = getChannel(chan_name[i]);
+
+		if (chan == NULL)
+		{
+			ErrChannel(client, chan_name[i], 403, ERR_NOSUCHCHANNEL);
+			continue ;
+		}
+		if (!chan->isMember(client.getFd()))
+		{
+			ErrChannel(client, chan_name[i], 442, ERR_NOTONCHANNEL);
+			continue ;
+		}
+
+		std::ostringstream	msg;
+
+		msg << clientPrefix(client) << " PART " << chan->getName();
+
+		if (cmd.params.size() == 2 && !cmd.params[1].empty())
+			msg << " :" << cmd.params[1];
+		broadcast( *chan, msg.str(), -1 );
+
+		chan->removeMember(client.getFd());
+		deleteChannel(chan->getName());
+	}
 }
 
 void	Server::handleInvite(Client& client, const parsedCmd& cmd) {

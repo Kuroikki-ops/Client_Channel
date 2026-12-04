@@ -12,9 +12,9 @@ docker run -it --rm --network host weechat/weechat
 ### WeeChat ###
 /server add ft_irc 127.0.0.1/6667 -notls -password=hello
 
-/set irc.server.ft_irc.nicks "nick"
-/set irc.server.ft_irc.username "user"
-/set irc.server.ft_irc.realname "name"
+/set irc.server.ft_irc.nicks "Kuroikki"
+/set irc.server.ft_irc.username "diego"
+/set irc.server.ft_irc.realname "Diego Rene Espinoza Fernandez"
 
 /connect ft_irc
 
